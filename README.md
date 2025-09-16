@@ -6,15 +6,22 @@
 
 ## Syntax
 
-    db2 [--json|--csv] <db2_file>
+    db2 [--json|--csv] [--limit=N] [--filter=column:pattern] <db2_file>
 
 ## Options
 
-    --csv       Output in CSV format (default)
-    --json      Output in JSON format
+    --csv               Output in CSV format (default)
+    --json              Output in JSON format
+    --limit=N           Limit output to N rows
+    --filter=column:pattern    Filter rows by column value (supports regex, case-insensitive)
 
 ## Examples
 
     db2 Item.db2
     db2 --csv Item.db2
     db2 --json Item.db2
+    db2 --limit=5 Item.db2
+    db2 --filter=SpellIconFileID:2055034 Item.db2
+    db2 --filter=name:sword --limit=10 Item.db2
+    db2 --filter=id:^123 --json Item.db2
+    db2 --filter=name:sword --filter=level:10 --filter=quality:epic Item.db2
