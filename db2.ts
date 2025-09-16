@@ -1220,7 +1220,7 @@ class DB2Reader {
 		return null;
 	}
 
-	outputCSV(limit?: number, filters: Array<{column: string, pattern: string}> = []): void {
+	outputCSV(limit?: number, filters: Array<{column: string, pattern: string}> = [], headOnly = false): void {
 		if (!this.isLoaded) {
 			throw new Error('Table not loaded');
 		}
@@ -1242,6 +1242,9 @@ class DB2Reader {
 		}
 
 		console.log(fieldNames.join(';'));
+
+		if (headOnly)
+			return;
 
 		let rowCount = 0;
 		for (const [, row] of allRows) {
@@ -1282,9 +1285,18 @@ class DB2Reader {
 		}
 	}
 
-	outputJSON(limit?: number, filters: Array<{column: string, pattern: string}> = []): void {
+	outputJSON(limit?: number, filters: Array<{column: string, pattern: string}> = [], headOnly = false): void {
 		if (!this.isLoaded)
 			throw new Error('Table not loaded');
+
+		if (headOnly) {
+			const fieldNames: string[] = [];
+			for (const [fieldName] of this.schema)
+				fieldNames.push(fieldName);
+
+			console.log(JSON.stringify(fieldNames, null, 2));
+			return;
+		}
 
 		const allRows = this.getAllRows();
 		const filteredRows: any[] = [];
@@ -1305,7 +1317,7 @@ class DB2Reader {
 
 async function main() {
 	const rawArgs = process.argv.slice(2);
-	const validParams = ['json', 'csv', 'limit', 'filter'];
+	const validParams = ['json', 'csv', 'limit', 'filter', 'head'];
 
 	const params = new Map<string, string | boolean>();
 	const args: string[] = [];
@@ -1321,7 +1333,7 @@ async function main() {
 
 			if (!validParams.includes(key)) {
 				console.error(`Unknown flag: --${key}`);
-				console.error('Usage: db2 [--json|--csv] [--limit=N] [--filter=column:pattern] <db2_file>');
+				console.error('Usage: db2 [--json|--csv] [--limit=N] [--filter=column:pattern] [--head] <db2_file>');
 				process.exit(1);
 			}
 
@@ -1334,6 +1346,7 @@ async function main() {
 	let outputFormat = 'csv';
 	let limit: number | undefined;
 	let filters: Array<{column: string, pattern: string}> = [];
+	let headOnly = false;
 
 	if (params.has('json')) {
 		outputFormat = 'json';
@@ -1369,15 +1382,17 @@ async function main() {
 		}
 	}
 
+	if (params.has('head'))
+		headOnly = true;
 
 	const filePath = args[0];
 	if (!filePath) {
-		console.error('Usage: db2 [--json|--csv] [--limit=N] [--filter=column:pattern] <db2_file>');
+		console.error('Usage: db2 [--json|--csv] [--limit=N] [--filter=column:pattern] [--head] <db2_file>');
 		process.exit(1);
 	}
 
 	if (args.length > 1) {
-		console.error('Usage: db2 [--json|--csv] [--limit=N] [--filter=column:pattern] <db2_file>');
+		console.error('Usage: db2 [--json|--csv] [--limit=N] [--filter=column:pattern] [--head] <db2_file>');
 		process.exit(1);
 	}
 
@@ -1391,9 +1406,9 @@ async function main() {
 		await reader.parse(filePath);
 
 		if (outputFormat === 'json') {
-			reader.outputJSON(limit, filters);
+			reader.outputJSON(limit, filters, headOnly);
 		} else {
-			reader.outputCSV(limit, filters);
+			reader.outputCSV(limit, filters, headOnly);
 		}
 	} catch (error) {
 		console.error(`Error: ${error}`);
