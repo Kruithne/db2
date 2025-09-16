@@ -8,6 +8,7 @@
 
 import fs from 'fs';
 import path from 'path';
+import os from 'os';
 
 const FieldType = {
 	String: Symbol('dbFieldString'),
@@ -599,7 +600,7 @@ class DB2Reader {
 		const dbdName = tableName + '.dbd';
 
 		// Try to load cached DBD first
-		const cacheDir = path.join(process.cwd(), '.cache');
+		const cacheDir = path.join(os.tmpdir(), 'db2_cache');
 		const cachedPath = path.join(cacheDir, dbdName);
 
 		let rawDbd: Buffer;
