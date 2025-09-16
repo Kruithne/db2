@@ -1243,17 +1243,47 @@ class DB2Reader {
 			console.log(values.join(';'));
 		}
 	}
+
+	outputJSON(): void {
+		if (!this.isLoaded)
+			throw new Error('Table not loaded');
+
+		const allRows = this.getAllRows();
+		const rowsArray = Array.from(allRows.values());
+		console.log(JSON.stringify(rowsArray, null, 2));
+	}
 }
 
 async function main() {
 	const args = process.argv.slice(2);
 
-	if (args.length !== 1) {
-		console.error('Usage: db2 <db2_file>');
-		process.exit(1);
+	let outputFormat = 'csv';
+	let filePath = '';
+
+	for (let i = 0; i < args.length; i++) {
+		const arg = args[i];
+		if (arg === '--json') {
+			outputFormat = 'json';
+		} else if (arg === '--csv') {
+			outputFormat = 'csv';
+		} else if (!arg.startsWith('--')) {
+			if (filePath === '') {
+				filePath = arg;
+			} else {
+				console.error('Usage: db2 [--json|--csv] <db2_file>');
+				process.exit(1);
+			}
+		} else {
+			console.error(`Unknown flag: ${arg}`);
+			console.error('Usage: db2 [--json|--csv] <db2_file>');
+			process.exit(1);
+		}
 	}
 
-	const filePath = args[0];
+	if (filePath === '') {
+		console.error('Usage: db2 [--json|--csv] <db2_file>');
+		process.exit(1);
+	}
 
 	if (!fs.existsSync(filePath)) {
 		console.error(`Error: File ${filePath} does not exist`);
@@ -1263,7 +1293,12 @@ async function main() {
 	try {
 		const reader = new DB2Reader(path.basename(filePath));
 		await reader.parse(filePath);
-		reader.outputCSV();
+
+		if (outputFormat === 'json') {
+			reader.outputJSON();
+		} else {
+			reader.outputCSV();
+		}
 	} catch (error) {
 		console.error(`Error: ${error}`);
 		process.exit(1);
