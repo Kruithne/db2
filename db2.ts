@@ -1304,29 +1304,56 @@ class DB2Reader {
 }
 
 async function main() {
-	const args = process.argv.slice(2);
+	const rawArgs = process.argv.slice(2);
+	const validParams = ['json', 'csv', 'limit', 'filter'];
+
+	const params = new Map<string, string | boolean>();
+	const args: string[] = [];
+
+	for (const arg of rawArgs) {
+		if (arg.startsWith('--')) {
+			const paramName = arg.substring(2);
+			let key = paramName;
+			let value: string | boolean = true;
+
+			if (paramName.includes('='))
+				[key, value] = paramName.split('=', 2);
+
+			if (!validParams.includes(key)) {
+				console.error(`Unknown flag: --${key}`);
+				console.error('Usage: db2 [--json|--csv] [--limit=N] [--filter=column:pattern] <db2_file>');
+				process.exit(1);
+			}
+
+			params.set(key, value);
+		} else {
+			args.push(arg);
+		}
+	}
 
 	let outputFormat = 'csv';
-	let filePath = '';
 	let limit: number | undefined;
 	let filters: Array<{column: string, pattern: string}> = [];
 
-	for (let i = 0; i < args.length; i++) {
-		const arg = args[i];
-		if (arg === '--json') {
-			outputFormat = 'json';
-		} else if (arg === '--csv') {
-			outputFormat = 'csv';
-		} else if (arg.startsWith('--limit=')) {
-			const limitStr = arg.substring(8);
-			const limitNum = parseInt(limitStr);
-			if (isNaN(limitNum) || limitNum <= 0) {
-				console.error(`Error: Invalid limit value: ${limitStr}`);
-				process.exit(1);
-			}
-			limit = limitNum;
-		} else if (arg.startsWith('--filter=')) {
-			const filterStr = arg.substring(9);
+	if (params.has('json')) {
+		outputFormat = 'json';
+	} else if (params.has('csv')) {
+		outputFormat = 'csv';
+	}
+
+	if (params.has('limit')) {
+		const limitStr = params.get('limit') as string;
+		const limitNum = parseInt(limitStr);
+		if (isNaN(limitNum) || limitNum <= 0) {
+			console.error(`Error: Invalid limit value: ${limitStr}`);
+			process.exit(1);
+		}
+		limit = limitNum;
+	}
+
+	if (params.has('filter')) {
+		const filterValues = rawArgs.filter(arg => arg.startsWith('--filter=')).map(arg => arg.substring(9));
+		for (const filterStr of filterValues) {
 			const colonIndex = filterStr.indexOf(':');
 			if (colonIndex === -1) {
 				console.error(`Error: Invalid filter format: ${filterStr}. Use --filter=column:pattern`);
@@ -1339,21 +1366,17 @@ async function main() {
 				process.exit(1);
 			}
 			filters.push({column, pattern});
-		} else if (!arg.startsWith('--')) {
-			if (filePath === '') {
-				filePath = arg;
-			} else {
-				console.error('Usage: db2 [--json|--csv] [--limit=N] [--filter=column:pattern] <db2_file>');
-				process.exit(1);
-			}
-		} else {
-			console.error(`Unknown flag: ${arg}`);
-			console.error('Usage: db2 [--json|--csv] [--limit=N] [--filter=column:pattern] <db2_file>');
-			process.exit(1);
 		}
 	}
 
-	if (filePath === '') {
+
+	const filePath = args[0];
+	if (!filePath) {
+		console.error('Usage: db2 [--json|--csv] [--limit=N] [--filter=column:pattern] <db2_file>');
+		process.exit(1);
+	}
+
+	if (args.length > 1) {
 		console.error('Usage: db2 [--json|--csv] [--limit=N] [--filter=column:pattern] <db2_file>');
 		process.exit(1);
 	}
