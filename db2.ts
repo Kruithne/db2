@@ -615,7 +615,6 @@ class DB2Reader {
 			const dbdUrl = DBD_BASE_URL + dbdName;
 
 			try {
-				console.error(`Downloading DBD from ${dbdUrl}`);
 				const response = await fetch(dbdUrl);
 				if (!response.ok) {
 					throw new Error(`Failed to download DBD: ${response.status}`);
@@ -657,7 +656,6 @@ class DB2Reader {
 	 * Parse the data table (heavily ported from wow.export WDCReader)
 	 */
 	async parse(filePath: string): Promise<void> {
-		console.error('Loading DB file %s from disk', this.fileName);
 
 		const data = new BufferWrapper(fs.readFileSync(filePath));
 
@@ -669,7 +667,6 @@ class DB2Reader {
 			throw new Error('Unsupported DB2 type: 0x' + magic.toString(16));
 
 		const wdcVersion = format.wdcVersion;
-		console.error('Processing DB file %s as %s', this.fileName, format.name);
 
 		// Skip over WDC5 specific information for now
 		if (wdcVersion === 5) {
@@ -921,7 +918,6 @@ class DB2Reader {
 					isZeroed = offsetMap[0].size === 0;
 
 				if (isZeroed) {
-					console.error("Skipping all-zero encrypted section " + sectionIndex + " in file " + this.fileName);
 					continue;
 				}
 			}
@@ -1182,7 +1178,6 @@ class DB2Reader {
 			}
 		}
 
-		console.error('Parsed %s with %d rows', this.fileName, this.size);
 		this.isLoaded = true;
 	}
 
