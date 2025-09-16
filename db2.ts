@@ -1220,18 +1220,31 @@ class DB2Reader {
 		return null;
 	}
 
-	outputCSV(limit?: number, filters: Array<{column: string, pattern: string}> = [], headOnly = false): void {
-		if (!this.isLoaded) {
-			throw new Error('Table not loaded');
+	private getSelectedSchema(selectedColumns: string[]): Map<string, symbol | [symbol, number]> {
+		if (selectedColumns.length === 0)
+			return this.schema;
+
+		const selectedSchema = new Map<string, symbol | [symbol, number]>();
+		for (const selectedColumn of selectedColumns) {
+			const colName = this.findColumnName(selectedColumn);
+			if (colName && this.schema.has(colName))
+				selectedSchema.set(colName, this.schema.get(colName)!);
 		}
+		return selectedSchema;
+	}
+
+	outputCSV(limit?: number, filters: Array<{column: string, pattern: string}> = [], headOnly = false, selectedColumns: string[] = []): void {
+		if (!this.isLoaded)
+			throw new Error('Table not loaded');
 
 		const allRows = this.getAllRows();
 		if (allRows.size === 0)
 			return;
 
-		// Get field names from schema in order
+		const selectedSchema = this.getSelectedSchema(selectedColumns);
+
 		const fieldNames: string[] = [];
-		for (const [fieldName, fieldType] of this.schema) {
+		for (const [fieldName, fieldType] of selectedSchema) {
 			if (Array.isArray(fieldType)) {
 				const [, count] = fieldType;
 				for (let i = 0; i < count; i++)
@@ -1256,7 +1269,7 @@ class DB2Reader {
 
 			const values: string[] = [];
 
-			for (const [fieldName, fieldType] of this.schema) {
+			for (const [fieldName, fieldType] of selectedSchema) {
 				const value = row[fieldName];
 
 				if (Array.isArray(fieldType)) {
@@ -1285,13 +1298,15 @@ class DB2Reader {
 		}
 	}
 
-	outputJSON(limit?: number, filters: Array<{column: string, pattern: string}> = [], headOnly = false): void {
+	outputJSON(limit?: number, filters: Array<{column: string, pattern: string}> = [], headOnly = false, selectedColumns: string[] = []): void {
 		if (!this.isLoaded)
 			throw new Error('Table not loaded');
 
+		const selectedSchema = this.getSelectedSchema(selectedColumns);
+
 		if (headOnly) {
 			const fieldNames: string[] = [];
-			for (const [fieldName] of this.schema)
+			for (const [fieldName] of selectedSchema)
 				fieldNames.push(fieldName);
 
 			console.log(JSON.stringify(fieldNames, null, 2));
@@ -1308,7 +1323,14 @@ class DB2Reader {
 			if (limit !== undefined && filteredRows.length >= limit)
 				break;
 
-			filteredRows.push(row);
+			// Filter the row to only include selected columns
+			const filteredRow: any = {};
+			for (const [fieldName] of selectedSchema) {
+				if (row.hasOwnProperty(fieldName))
+					filteredRow[fieldName] = row[fieldName];
+			}
+
+			filteredRows.push(filteredRow);
 		}
 
 		console.log(JSON.stringify(filteredRows, null, 2));
@@ -1317,7 +1339,7 @@ class DB2Reader {
 
 async function main() {
 	const rawArgs = process.argv.slice(2);
-	const validParams = ['json', 'csv', 'limit', 'filter', 'head'];
+	const validParams = ['json', 'csv', 'limit', 'filter', 'head', 'columns'];
 
 	const params = new Map<string, string | boolean>();
 	const args: string[] = [];
@@ -1333,7 +1355,7 @@ async function main() {
 
 			if (!validParams.includes(key)) {
 				console.error(`Unknown flag: --${key}`);
-				console.error('Usage: db2 [--json|--csv] [--limit=N] [--filter=column:pattern] [--head] <db2_file>');
+				console.error('Usage: db2 [--json|--csv] [--limit=N] [--filter=column:pattern] [--head] [--columns=col1,col2] <db2_file>');
 				process.exit(1);
 			}
 
@@ -1347,6 +1369,7 @@ async function main() {
 	let limit: number | undefined;
 	let filters: Array<{column: string, pattern: string}> = [];
 	let headOnly = false;
+	let selectedColumns: string[] = [];
 
 	if (params.has('json')) {
 		outputFormat = 'json';
@@ -1385,14 +1408,20 @@ async function main() {
 	if (params.has('head'))
 		headOnly = true;
 
+	if (params.has('columns')) {
+		const columnsStr = params.get('columns') as string;
+		if (columnsStr && columnsStr.length > 0)
+			selectedColumns = columnsStr.split(',').map(col => col.trim());
+	}
+
 	const filePath = args[0];
 	if (!filePath) {
-		console.error('Usage: db2 [--json|--csv] [--limit=N] [--filter=column:pattern] [--head] <db2_file>');
+		console.error('Usage: db2 [--json|--csv] [--limit=N] [--filter=column:pattern] [--head] [--columns=col1,col2] <db2_file>');
 		process.exit(1);
 	}
 
 	if (args.length > 1) {
-		console.error('Usage: db2 [--json|--csv] [--limit=N] [--filter=column:pattern] [--head] <db2_file>');
+		console.error('Usage: db2 [--json|--csv] [--limit=N] [--filter=column:pattern] [--head] [--columns=col1,col2] <db2_file>');
 		process.exit(1);
 	}
 
@@ -1406,9 +1435,9 @@ async function main() {
 		await reader.parse(filePath);
 
 		if (outputFormat === 'json') {
-			reader.outputJSON(limit, filters, headOnly);
+			reader.outputJSON(limit, filters, headOnly, selectedColumns);
 		} else {
-			reader.outputCSV(limit, filters, headOnly);
+			reader.outputCSV(limit, filters, headOnly, selectedColumns);
 		}
 	} catch (error) {
 		console.error(`Error: ${error}`);

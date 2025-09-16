@@ -6,7 +6,7 @@
 
 ## Syntax
 
-    db2 [--json|--csv] [--limit=N] [--filter=column:pattern] [--head] <db2_file>
+    db2 [--json|--csv] [--limit=N] [--filter=column:pattern] [--head] [--columns=col1,col2] <db2_file>
 
 ## Options
 
@@ -15,6 +15,7 @@
     --limit=N           Limit output to N rows
     --filter=column:pattern    Filter rows by column value (supports regex, case-insensitive)
     --head              Output only column headers (no data rows)
+    --columns=col1,col2 Include only specified columns (case-insensitive)
 
 ## Examples
 
@@ -28,3 +29,5 @@
     db2 --filter=name:sword --filter=level:10 --filter=quality:epic Item.db2
     db2 --head Item.db2
     db2 --head --json Item.db2
+    db2 --columns=ID,Name_lang Item.db2
+    db2 --columns=id,classid --json ChrSpecialization.db2
