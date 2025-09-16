@@ -1330,11 +1330,26 @@ class DB2Reader {
 
 		console.log(JSON.stringify(filteredRows, null, 2));
 	}
+
+	outputCount(filters: Array<{column: string, pattern: string}> = []): void {
+		if (!this.isLoaded)
+			throw new Error('Table not loaded');
+
+		const allRows = this.getAllRows();
+		let count = 0;
+
+		for (const [, row] of allRows) {
+			if (this.filterRow(row, filters))
+				count++;
+		}
+
+		console.log(count);
+	}
 }
 
 async function main() {
 	const rawArgs = process.argv.slice(2);
-	const validParams = ['json', 'csv', 'limit', 'filter', 'head', 'columns'];
+	const validParams = ['json', 'csv', 'limit', 'filter', 'head', 'columns', 'count'];
 
 	const params = new Map<string, string | boolean>();
 	const args: string[] = [];
@@ -1350,7 +1365,7 @@ async function main() {
 
 			if (!validParams.includes(key)) {
 				console.error(`Unknown flag: --${key}`);
-				console.error('Usage: db2 [--json|--csv] [--limit=N] [--filter=column:pattern] [--head] [--columns=col1,col2] <db2_file>');
+				console.error('Usage: db2 [--json|--csv] [--limit=N] [--filter=column:pattern] [--head] [--columns=col1,col2] [--count] <db2_file>');
 				process.exit(1);
 			}
 
@@ -1365,6 +1380,7 @@ async function main() {
 	let filters: Array<{column: string, pattern: string}> = [];
 	let headOnly = false;
 	let selectedColumns: string[] = [];
+	let countOnly = false;
 
 	if (params.has('json')) {
 		outputFormat = 'json';
@@ -1409,14 +1425,17 @@ async function main() {
 			selectedColumns = columnsStr.split(',').map(col => col.trim());
 	}
 
+	if (params.has('count'))
+		countOnly = true;
+
 	const filePath = args[0];
 	if (!filePath) {
-		console.error('Usage: db2 [--json|--csv] [--limit=N] [--filter=column:pattern] [--head] [--columns=col1,col2] <db2_file>');
+		console.error('Usage: db2 [--json|--csv] [--limit=N] [--filter=column:pattern] [--head] [--columns=col1,col2] [--count] <db2_file>');
 		process.exit(1);
 	}
 
 	if (args.length > 1) {
-		console.error('Usage: db2 [--json|--csv] [--limit=N] [--filter=column:pattern] [--head] [--columns=col1,col2] <db2_file>');
+		console.error('Usage: db2 [--json|--csv] [--limit=N] [--filter=column:pattern] [--head] [--columns=col1,col2] [--count] <db2_file>');
 		process.exit(1);
 	}
 
@@ -1429,7 +1448,9 @@ async function main() {
 		const reader = new DB2Reader(path.basename(filePath));
 		await reader.parse(filePath);
 
-		if (outputFormat === 'json') {
+		if (countOnly) {
+			reader.outputCount(filters);
+		} else if (outputFormat === 'json') {
 			reader.outputJSON(limit, filters, headOnly, selectedColumns);
 		} else {
 			reader.outputCSV(limit, filters, headOnly, selectedColumns);

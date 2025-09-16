@@ -6,7 +6,7 @@
 
 ## Syntax
 
-    db2 [--json|--csv] [--limit=N] [--filter=column:pattern] [--head] [--columns=col1,col2] <db2_file>
+    db2 [--json|--csv] [--limit=N] [--filter=column:pattern] [--head] [--columns=col1,col2] [--count] <db2_file>
 
 ## Options
 
@@ -16,6 +16,7 @@
     --filter=column:pattern    Filter rows by column value (supports regex, case-insensitive)
     --head              Output only column headers (no data rows)
     --columns=col1,col2 Include only specified columns (case-insensitive)
+    --count             Output only the count of matching rows (ignores other output options)
 
 ## Examples
 
@@ -31,3 +32,5 @@
     db2 --head --json Item.db2
     db2 --columns=ID,Name_lang Item.db2
     db2 --columns=id,classid --json ChrSpecialization.db2
+    db2 --count ChrSpecialization.db2
+    db2 --count --filter=ClassID:8 ChrSpecialization.db2
