@@ -1,0 +1,20 @@
+{
+	"name": "db2",
+	"version": "1.0.0",
+	"description": "Command-line tool for accessing DB2 files",
+	"main": "db2.ts",
+	"scripts": {
+		"db2": "bun run db2.ts"
+	},
+	"bin": {
+		"db2": "db2.ts"
+	},
+	"type": "module",
+	"dependencies": {},
+	"devDependencies": {
+		"@types/bun": "^1.2.20"
+	},
+	"engines": {
+		"bun": ">=1.0.0"
+	}
+}
